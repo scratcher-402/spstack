@@ -1,0 +1,3 @@
+- push, pop
+- new, free
+- canary protection
