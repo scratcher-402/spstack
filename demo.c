@@ -5,6 +5,7 @@
 
 #define Stack_element_t int
 #define SP_STACK_IMPLEMENTATION
+#define SP_STACK_ALWAYS_VALIDATE
 #include "stack.h"
 
 int main() {
@@ -35,6 +36,10 @@ int main() {
 
 		$info("Got element %d", elem);
 	}
+
+	$info("Corrupting stack structure to test the validator");
+
+	stk->data = NULL;
 
 	stack_free(&stk);
 }

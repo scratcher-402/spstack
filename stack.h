@@ -19,7 +19,7 @@ typedef struct {
 #define STACK_ERR_OVERFLOW 1
 #define STACK_ERR_EMPTY 2
 
-int stack_validate(Stack* stack);
+void stack_validate(Stack* stk);
 
 int stack_new(Stack** stkp, size_t capacity);
 
@@ -33,6 +33,30 @@ int stack_pop(Stack* stk, Stack_element_t* el);
 
 #ifdef SP_STACK_IMPLEMENTATION
 #undef SP_STACK_IMPLEMENTATION
+
+static inline void stack_validator_check_func(Stack* stk, int boolean_expression, const char* boolean_expression_text, const char* comment) {
+	if (!boolean_expression) {
+		$fatal("[stack_validator_check] Check failed at stack %p", stk);
+		if (comment) {
+			$fatal("[stack_validator_check]     Check comment: %s", comment);
+		}
+		$fatal("[stack_validator_check]     Expression: %s", boolean_expression_text);
+		$fatal("[stack_validator_check]     Expression value: %d", boolean_expression);
+		$fatal("Terminating...");
+		abort();
+	}
+	return;
+}
+
+#define stack_validator_check(stk, expr, comment) stack_validator_check_func((stk), (expr), #expr, comment);
+
+void stack_validate(Stack* stk) {
+	stack_validator_check(stk, stk != NULL, "Pointer is valid");
+	stack_validator_check(stk, stk->data != NULL, "Stack data pointer is valid");
+
+	stack_validator_check(stk, stk->size <= stk->capacity, "Stack data size must be less than its capacity");
+	return;
+}
 
 int stack_new(Stack** stkp, size_t capacity) {
 	assert(stkp != 0);
@@ -66,6 +90,10 @@ void stack_free(Stack** stkp) {
 	assert(stkp != NULL);
 	Stack* stk = *stkp;
 
+	#ifdef SP_STACK_ALWAYS_VALIDATE
+		stack_validate(stk);
+	#endif
+
 	if (stk == NULL) {
 		$warn("[stack_free] Attempt to double free stack at %p", stkp);
 		return;
@@ -82,11 +110,19 @@ void stack_free(Stack** stkp) {
 int stack_empty(Stack* stk) {
 	assert(stk != NULL);
 
+	#ifdef SP_STACK_ALWAYS_VALIDATE
+		stack_validate(stk);
+	#endif
+	
 	return stk->size == 0;
 }
 
 int stack_push(Stack* stk, Stack_element_t elem) {
 	assert(stk != NULL);
+
+	#ifdef SP_STACK_ALWAYS_VALIDATE
+		stack_validate(stk);
+	#endif
 
 	if (stk->capacity < stk->size + 1) {
 		// Overflow
@@ -103,6 +139,10 @@ int stack_push(Stack* stk, Stack_element_t elem) {
 int stack_pop(Stack* stk, Stack_element_t* elem) {
 	assert(stk != NULL);
 	assert(elem != NULL);
+
+	#ifdef SP_STACK_ALWAYS_VALIDATE
+		stack_validate(stk);
+	#endif
 
 	if (stk->size == 0) {
 		$err("[stack_pop] Stack %p is empty (size: %zu, capacity: %zu)");
