@@ -27,6 +27,8 @@ int main() {
 		$info("Put element %d", elem);
 	}
 
+	print_stack_info(stk);
+
 	$info("Popping elements from a stack");
 	while (!stack_empty(stk)) {
 		int elem;
@@ -39,7 +41,7 @@ int main() {
 
 	$info("Corrupting stack structure to test the validator");
 
-	stk->data = NULL;
+	stk->data -= 67;
 
 	stack_free(&stk);
 }

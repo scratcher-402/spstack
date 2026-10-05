@@ -48,6 +48,8 @@ int stack_push(Stack* stk, Stack_element_t el);
 
 int stack_pop(Stack* stk, Stack_element_t* el);
 
+void stack_print_info(Stack* stk);
+
 #ifdef SP_STACK_IMPLEMENTATION
 #undef SP_STACK_IMPLEMENTATION
 
@@ -67,17 +69,46 @@ static inline Stack_element_t* stack_get_data_right_canary(Stack* stk) {
 	return &stk->real_data[stk->capacity + 1];
 }
 
+#define STACK_COLOR_KEY "\x1b[1;34m"
+#define STACK_COLOR_VALUE "\x1b[1;33m"
+
+static inline void print_stack_struct(Stack* stk) {
+	assert(stk != NULL);
+
+	$raw;
+	$debug("Structure of stack %p:\n", stk);
+
+	$debug(STACK_COLOR_KEY "left_canary: " COLOR_RESET STACK_COLOR_VALUE "%lx" COLOR_RESET "\n", stk->left_canary);
+	$debug(STACK_COLOR_KEY "size: " COLOR_RESET STACK_COLOR_VALUE "%zu" COLOR_RESET "\n", stk->size);
+	$debug(STACK_COLOR_KEY "capacity: " COLOR_RESET STACK_COLOR_VALUE "%zu" COLOR_RESET "\n", stk->capacity);
+	$debug(STACK_COLOR_KEY "six_seven: " COLOR_RESET STACK_COLOR_VALUE "%hhd" COLOR_RESET "\n", stk->six_seven);
+	$debug(STACK_COLOR_KEY "real_data: " COLOR_RESET STACK_COLOR_VALUE "%p" COLOR_RESET "\n", stk->real_data);
+	$debug(STACK_COLOR_KEY "data: " COLOR_RESET STACK_COLOR_VALUE "%p" COLOR_RESET "\n", stk->data);
+	$debug(STACK_COLOR_KEY "right_canary: " COLOR_RESET STACK_COLOR_VALUE "%lx" COLOR_RESET "\n", stk->right_canary);
+
+	$debug("End of stack structure.");
+
+	$endraw;
+}
+
+void print_stack_info(Stack* stk) {
+	assert(stk != NULL);
+
+	print_stack_struct(stk);
+	$xdi(*stk);
+	$xdv(stk->real_data, (stk->capacity + 2) * sizeof(Stack_element_t));
+}
+
 static inline void stack_validator_check_func(Stack* stk, int boolean_expression, const char* boolean_expression_text, const char* comment) {
 	if (!boolean_expression) {
 		$fatal("[stack_validator_check] Check failed at stack %p", stk);
 		if (comment) {
-			$fatal("[stack_validator_check]     Check comment: %s", comment);
+			$fatal("[stack_validator_check]     Check comment: " COLOR_DEBUG "%s" COLOR_RESET, comment);
 		}
-		$fatal("[stack_validator_check]     Expression: %s", boolean_expression_text);
+		$fatal("[stack_validator_check]     Expression: " COLOR_ERROR "%s" COLOR_RESET, boolean_expression_text);
 		$fatal("[stack_validator_check]     Expression value: %d", boolean_expression);
 		
-		$xdi(*stk);
-		$xdv(stk->real_data, (stk->capacity + 2) * sizeof(Stack_element_t));
+		print_stack_info(stk);
 		
 		$fatal("Terminating...");
 		abort();
