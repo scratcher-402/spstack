@@ -19,7 +19,7 @@ int main() {
 
 	$info("Pushing elements on a stack");
 	for (int i = 0; i < 10; i++) {
-		int elem = 100*i;
+		int elem = 256*i;
 
 		error = stack_push(stk, elem);
 		assert(!error);
