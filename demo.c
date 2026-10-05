@@ -9,6 +9,8 @@
 #include "stack.h"
 
 int main() {
+	debug_config.log_file_path = "stack.log";
+	
 	$initp("Stack demo");
 	
 	Stack* stk;
