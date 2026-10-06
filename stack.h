@@ -1,7 +1,9 @@
 #ifndef SP_STACK_H
 #define SP_STACK_H
 
-#define SPDEBUG_IMPLEMENTATION
+#ifndef SPDEBUG_IMPLEMENTATION
+	#define SPDEBUG_IMPLEMENTATION
+#endif
 #include "../spdebug2/spdebug.h"
 
 #ifndef Stack_element_t
@@ -36,6 +38,11 @@ typedef struct {
 #define STACK_ERR_OVERFLOW 1
 #define STACK_ERR_EMPTY 2
 
+int stack_free_guard_enabled = 0;
+Stack* stack_free_guard_list[16] = {NULL};
+
+void stack_free_guard_run();
+
 void stack_validate(Stack* stk);
 
 int stack_new(Stack** stkp, size_t capacity);
@@ -52,6 +59,40 @@ void stack_print_info(Stack* stk);
 
 #ifdef SP_STACK_IMPLEMENTATION
 #undef SP_STACK_IMPLEMENTATION
+
+void stack_free_guard_run() {
+	for (size_t i = 0; i < 16; i++) {
+		Stack* stk = stack_free_guard_list[i];
+		if (stk != NULL) {
+			$warn("[stack free guard] Stack at %p was not freed manually. Libc will anyway free it automatically, but only at the exit.", stk);
+		}
+	}
+}
+
+static inline void stack_free_guard_add(Stack* stk) {
+	for (size_t i = 0; i < 16; i++) {
+		if (stack_free_guard_list[i] == NULL) {
+			stack_free_guard_list[i] = stk;
+			break;
+		}
+	}
+}
+
+static inline void stack_free_guard_pop(Stack* stk) {
+	for (size_t i = 0; i < 16; i++) {
+		if (stack_free_guard_list[i] == stk) {
+			stack_free_guard_list[i] = NULL;
+			break;
+		}
+	}
+}
+
+static inline void stack_free_guard_enable() {
+	if (!stack_free_guard_enabled) {
+		atexit(stack_free_guard_run);
+		stack_free_guard_enabled = 1;
+	}
+}
 
 static inline int stack_canary_compare(Stack_element_t elem, uint64_t canary) {
 	return elem == (Stack_element_t)canary;
@@ -140,7 +181,11 @@ void stack_validate(Stack* stk) {
 
 
 int stack_new(Stack** stkp, size_t capacity) {
-	assert(stkp != 0);
+	assert(stkp != NULL);
+
+	if (*stkp != NULL) {
+		$warn("[stack_new] pointer to new stack pointer is not null. You might have overwritten an existing stack.");
+	}
 	
 	Stack_element_t* real_data = calloc(capacity + 2, sizeof(Stack_element_t));
 	if (!real_data) {
@@ -172,6 +217,9 @@ int stack_new(Stack** stkp, size_t capacity) {
 		stk->data[i] = Stack_element_default_value;
 	}
 
+	stack_free_guard_enable();
+	stack_free_guard_add(stk);
+
 	$debug("[stack_new] New stack created at %p with capacity %zu. Real data: %p, data with offset: %p, element size: %zu", stk, capacity, stk->real_data, stk->data, sizeof(Stack_element_t));
 
 	*stkp = stk;
@@ -196,6 +244,10 @@ void stack_free(Stack** stkp) {
 	$errno;
 	free(stk);
 	$errno;
+
+	stack_free_guard_pop(stk);
+
+	*stkp = NULL;
 
 	$debug("[stack_new] Stack at %p freed", stk);
 
