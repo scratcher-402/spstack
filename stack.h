@@ -160,22 +160,22 @@ static inline void stack_validator_check_func(Stack* stk, int boolean_expression
 #define stack_validator_check(stk, expr, comment) stack_validator_check_func((stk), (expr), #expr, comment);
 
 void stack_validate(Stack* stk) {
-	stack_validator_check(stk, stk != NULL, "Pointer is valid");
-	stack_validator_check(stk, stk->data != NULL, "Stack data pointer is valid");
-	stack_validator_check(stk, stk->real_data != NULL, "Stack data pointer is valid");
-	stack_validator_check(stk, stk->real_data + 1 == stk->data, "Stack data pointer offset is correct");
+	stack_validator_check(stk, stk != NULL, "Pointer is invalid");
+	stack_validator_check(stk, stk->data != NULL, "Stack data pointer is invalid");
+	stack_validator_check(stk, stk->real_data != NULL, "Stack data pointer is invalid");
+	stack_validator_check(stk, stk->real_data + 1 == stk->data, "Stack data pointer offset is incorrect");
 
-	stack_validator_check(stk, stk->size <= stk->capacity, "Stack data size must be less than its capacity");
-	stack_validator_check(stk, stk->six_seven == STACK_SIX_SEVEN, "SIX SEVEN676767676767676767");
+	stack_validator_check(stk, stk->size <= stk->capacity, "Stack data size is greater than its capacity");
+	stack_validator_check(stk, stk->six_seven == STACK_SIX_SEVEN, "Internal constant in stack structure is corrupted");
 
-	stack_validator_check(stk, stk->left_canary == STACK_STRUCT_LEFT_CANARY, NULL);
-	stack_validator_check(stk, stk->right_canary == STACK_STRUCT_RIGHT_CANARY, NULL);
+	stack_validator_check(stk, stk->left_canary == STACK_STRUCT_LEFT_CANARY, "Stack structure left canary is corrupted");
+	stack_validator_check(stk, stk->right_canary == STACK_STRUCT_RIGHT_CANARY, "Stack structure right canary is corrupted");
 
 	Stack_element_t data_left_canary_value = *stack_get_data_left_canary(stk);
 	Stack_element_t data_right_canary_value = *stack_get_data_right_canary(stk);
 	
-	stack_validator_check(stk, stack_canary_compare(data_left_canary_value, STACK_DATA_LEFT_CANARY), "Data left canary is not corrupted");
-	stack_validator_check(stk, stack_canary_compare(data_right_canary_value, STACK_DATA_RIGHT_CANARY), "Data right canary is not corrupted");
+	stack_validator_check(stk, stack_canary_compare(data_left_canary_value, STACK_DATA_LEFT_CANARY), "Data left canary is corrupted");
+	stack_validator_check(stk, stack_canary_compare(data_right_canary_value, STACK_DATA_RIGHT_CANARY), "Data right canary is corrupted");
 	return;
 }
 
