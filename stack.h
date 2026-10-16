@@ -11,10 +11,6 @@
 	#define Stack_element_t int // to remve warnings in editor
 #endif
 
-#ifndef Stack_element_default_value
-	#define Stack_element_default_value (Stack_element_t)0x6767676767676767;
-#endif
-
 #include <stdint.h>
 
 typedef struct {
@@ -27,10 +23,10 @@ typedef struct {
 	uint64_t right_canary;
 } Stack;
 
-#define STACK_STRUCT_LEFT_CANARY 0xBEDAB0BAC0CA1DEDu
-#define STACK_STRUCT_RIGHT_CANARY 0x902E120F00D70EA7
-#define STACK_DATA_LEFT_CANARY 0xAB0719E7AB0719E7
-#define STACK_DATA_RIGHT_CANARY 0xBEDACEBAD01BAEB
+static const uint64_t STACK_STRUCT_LEFT_CANARY = 0xBEDAB0BAC0CA1DEDu; 
+static const uint64_t STACK_STRUCT_RIGHT_CANARY = 0x902E120F00D70EA7u;
+static const uint8_t STACK_DATA_LEFT_CANARY[8] = {0xE7, 0x19, 0x07, 0xAB, 0xE7, 0x19, 0x07, 0xAB};
+static const uint8_t STACK_DATA_RIGHT_CANARY[8] = {0xB0, 0xAE, 0x1B, 0xD0, 0xBA, 0xCE, 0xDA, 0xBE};
 
 #define STACK_SIX_SEVEN 67
 
@@ -38,8 +34,12 @@ typedef struct {
 #define STACK_ERR_OVERFLOW 1
 #define STACK_ERR_EMPTY 2
 
-int stack_free_guard_enabled = 0;
-Stack* stack_free_guard_list[16] = {NULL};
+static int stack_free_guard_enabled = 0;
+static Stack* stack_free_guard_list[16] = {NULL};
+
+#define stack_min(a, b) ((a) < (b)) ? (a) : (b)
+
+static const size_t stack_data_canary_size = stack_min(sizeof(Stack_element_t), sizeof(uint64_t));
 
 void stack_free_guard_run();
 
@@ -58,7 +58,6 @@ int stack_pop(Stack* stk, Stack_element_t* el);
 void stack_print_info(Stack* stk);
 
 #ifdef SP_STACK_IMPLEMENTATION
-#undef SP_STACK_IMPLEMENTATION
 
 void stack_free_guard_run() {
 	for (size_t i = 0; i < 16; i++) {
@@ -94,20 +93,36 @@ static inline void stack_free_guard_enable() {
 	}
 }
 
-static inline int stack_canary_compare(Stack_element_t elem, uint64_t canary) {
-	return elem == (Stack_element_t)canary;
-}
-
-static inline Stack_element_t* stack_get_data_left_canary(Stack* stk) {
+static inline int stack_cmp_data_left_canary(Stack* stk) {
 	assert(stk != NULL);
 
-	return &stk->real_data[0];
+	return !memcmp(&stk->real_data[0], &STACK_DATA_LEFT_CANARY, stack_data_canary_size);
 }
 
-static inline Stack_element_t* stack_get_data_right_canary(Stack* stk) {
+static inline int stack_cmp_data_right_canary(Stack* stk) {
 	assert(stk != NULL);
 
-	return &stk->real_data[stk->capacity + 1];
+	return !memcmp(&stk->real_data[stk->capacity + 1], &STACK_DATA_RIGHT_CANARY, stack_data_canary_size);
+}
+
+static inline void stack_set_data_left_canary(Stack* stk) {
+	assert(stk != NULL);
+
+	memcpy(&stk->real_data[0], &STACK_DATA_LEFT_CANARY, stack_data_canary_size);
+}
+
+static inline void stack_set_data_right_canary(Stack* stk) {
+	assert(stk != NULL);
+
+	memcpy(&stk->real_data[stk->capacity + 1], &STACK_DATA_RIGHT_CANARY, stack_data_canary_size);
+}
+
+static inline void stack_set_default_value(Stack_element_t* elem) {
+	#ifdef STACK_ELEMENT_DEFAULT_VALUE
+		*elem = STACK_ELEMENT_DEFAULT_VALUE;
+	#else
+		memset(elem, 0x67, sizeof(Stack_element_t));
+	#endif
 }
 
 #define STACK_COLOR_KEY "\x1b[1;34m"
@@ -160,6 +175,7 @@ static inline void stack_validator_check_func(Stack* stk, int boolean_expression
 #define stack_validator_check(stk, expr, comment) stack_validator_check_func((stk), (expr), #expr, comment);
 
 void stack_validate(Stack* stk) {
+	// TODO: Add hashing
 	stack_validator_check(stk, stk != NULL, "Pointer is invalid");
 	stack_validator_check(stk, stk->data != NULL, "Stack data pointer is invalid");
 	stack_validator_check(stk, stk->real_data != NULL, "Stack data pointer is invalid");
@@ -170,12 +186,9 @@ void stack_validate(Stack* stk) {
 
 	stack_validator_check(stk, stk->left_canary == STACK_STRUCT_LEFT_CANARY, "Stack structure left canary is corrupted");
 	stack_validator_check(stk, stk->right_canary == STACK_STRUCT_RIGHT_CANARY, "Stack structure right canary is corrupted");
-
-	Stack_element_t data_left_canary_value = *stack_get_data_left_canary(stk);
-	Stack_element_t data_right_canary_value = *stack_get_data_right_canary(stk);
-	
-	stack_validator_check(stk, stack_canary_compare(data_left_canary_value, STACK_DATA_LEFT_CANARY), "Data left canary is corrupted");
-	stack_validator_check(stk, stack_canary_compare(data_right_canary_value, STACK_DATA_RIGHT_CANARY), "Data right canary is corrupted");
+		
+	stack_validator_check(stk, stack_cmp_data_left_canary(stk), "Data left canary is corrupted");
+	stack_validator_check(stk, stack_cmp_data_right_canary(stk), "Data right canary is corrupted");
 	return;
 }
 
@@ -210,11 +223,11 @@ int stack_new(Stack** stkp, size_t capacity) {
 	stk->left_canary = STACK_STRUCT_LEFT_CANARY;
 	stk->right_canary = STACK_STRUCT_RIGHT_CANARY;
 
-	*stack_get_data_left_canary(stk) = STACK_DATA_LEFT_CANARY;
-	*stack_get_data_right_canary(stk) = STACK_DATA_RIGHT_CANARY;
+	stack_set_data_left_canary(stk);
+	stack_set_data_right_canary(stk);
 
 	for (size_t i = 0; i < capacity; i++) {
-		stk->data[i] = Stack_element_default_value;
+		stack_set_default_value(&stk->data[i]);
 	}
 
 	stack_free_guard_enable();
@@ -271,6 +284,7 @@ int stack_push(Stack* stk, Stack_element_t elem) {
 		stack_validate(stk);
 	#endif
 
+	// TODO: realloc
 	if (stk->capacity < stk->size + 1) {
 		// Overflow
 		$err("[stack_push] No space left on stack %p (size: %zu, capacity: %zu)", stk, stk->size, stk->capacity);
@@ -298,11 +312,13 @@ int stack_pop(Stack* stk, Stack_element_t* elem) {
 
 	stk->size -= 1;
 	memcpy(elem, &stk->data[stk->size], sizeof(Stack_element_t));
-	stk->data[stk->size] = Stack_element_default_value;
+	stack_set_default_value(&stk->data[stk->size]);
 
 	return STACK_OK;
 }
 
 #endif
+
+#undef stack_min
 
 #endif

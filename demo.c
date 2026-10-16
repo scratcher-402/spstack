@@ -3,7 +3,12 @@
 #define SPDEBUG_IMPLEMENTATION
 #include "../spdebug2/spdebug.h"
 
-#define Stack_element_t int
+typedef struct {
+	int a;
+	long long b;
+} s;
+
+#define Stack_element_t s
 #define SP_STACK_IMPLEMENTATION
 #define SP_STACK_ALWAYS_VALIDATE
 #include "stack.h"
@@ -13,15 +18,16 @@ int main() {
 	
 	$initp("Stack demo");
 	
-	Stack* stk;
+	Stack* stk = NULL;
 	int error = 0;
 	
 	error = stack_new(&stk, 10);
+	// FIXME: dont't handle errors with assert
 	assert(!error);
 
 	$info("Pushing elements on a stack");
 	for (int i = 0; i < 10; i++) {
-		int elem = 256*i;
+		s elem = {1, 2};
 
 		error = stack_push(stk, elem);
 		assert(!error);
@@ -33,7 +39,7 @@ int main() {
 
 	$info("Popping elements from a stack");
 	while (!stack_empty(stk)) {
-		int elem;
+		s elem;
 		error = stack_pop(stk, &elem);
 
 		assert(!error);
@@ -43,7 +49,7 @@ int main() {
 
 	$info("Corrupting stack structure to test the validator");
 
-	stk->data -= 67;
+	// stk->data -= 67;
 
 	stack_free(&stk);
 }
