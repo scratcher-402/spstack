@@ -1,13 +1,10 @@
 #ifndef SP_STACK_H
 #define SP_STACK_H
 
-#ifndef SPDEBUG_IMPLEMENTATION
-	#define SPDEBUG_IMPLEMENTATION
-#endif
 #include "../spdebug2/spdebug.h"
 
 #ifndef Stack_element_t
-	#error "Stack element type not defined. Please define Stack_element_t"
+	#warning "Stack element type not defined. Please define Stack_element_t"
 	#define Stack_element_t int // to remve warnings in editor
 #endif
 
@@ -17,6 +14,7 @@ typedef struct {
 	uint64_t left_canary;
 	size_t size;
 	size_t capacity;
+	size_t max_capacity;
 	char six_seven;
 	Stack_element_t* real_data;
 	Stack_element_t* data;
@@ -34,18 +32,11 @@ static const uint8_t STACK_DATA_RIGHT_CANARY[8] = {0xB0, 0xAE, 0x1B, 0xD0, 0xBA,
 #define STACK_ERR_OVERFLOW 1
 #define STACK_ERR_EMPTY 2
 
-static int stack_free_guard_enabled = 0;
-static Stack* stack_free_guard_list[16] = {NULL};
-
-#define stack_min(a, b) ((a) < (b)) ? (a) : (b)
-
-static const size_t stack_data_canary_size = stack_min(sizeof(Stack_element_t), sizeof(uint64_t));
-
 void stack_free_guard_run();
 
 void stack_validate(Stack* stk);
 
-int stack_new(Stack** stkp, size_t capacity);
+int stack_new(Stack** stkp, size_t capacity, size_t max_capacity);
 
 void stack_free(Stack** stkp);
 
@@ -57,7 +48,16 @@ int stack_pop(Stack* stk, Stack_element_t* el);
 
 void stack_print_info(Stack* stk);
 
+#endif
+
 #ifdef SP_STACK_IMPLEMENTATION
+
+static int stack_free_guard_enabled = 0;
+static Stack* stack_free_guard_list[16] = {NULL};
+
+#define stack_min(a, b) ((a) < (b)) ? (a) : (b)
+
+static const size_t stack_data_canary_size = stack_min(sizeof(Stack_element_t), sizeof(uint64_t));
 
 void stack_free_guard_run() {
 	for (size_t i = 0; i < 16; i++) {
@@ -147,7 +147,7 @@ static inline void print_stack_struct(Stack* stk) {
 	$endraw;
 }
 
-void print_stack_info(Stack* stk) {
+void stack_print_info(Stack* stk) {
 	assert(stk != NULL);
 
 	print_stack_struct(stk);
@@ -164,7 +164,7 @@ static inline void stack_validator_check_func(Stack* stk, int boolean_expression
 		$fatal("[stack_validator_check]     Expression: " COLOR_ERROR "%s" COLOR_RESET, boolean_expression_text);
 		$fatal("[stack_validator_check]     Expression value: %d", boolean_expression);
 		
-		print_stack_info(stk);
+		stack_print_info(stk);
 		
 		$fatal("Terminating...");
 		abort();
@@ -193,7 +193,7 @@ void stack_validate(Stack* stk) {
 }
 
 
-int stack_new(Stack** stkp, size_t capacity) {
+int stack_new(Stack** stkp, size_t capacity, size_t max_capacity) {
 	assert(stkp != NULL);
 
 	if (*stkp != NULL) {
@@ -217,6 +217,7 @@ int stack_new(Stack** stkp, size_t capacity) {
 
 	stk->size = 0;
 	stk->capacity = capacity;
+	stk->max_capacity = max_capacity;
 	stk->real_data = real_data;
 	stk->data = real_data + 1;
 	stk->six_seven = STACK_SIX_SEVEN;
@@ -277,6 +278,34 @@ int stack_empty(Stack* stk) {
 	return stk->size == 0;
 }
 
+int stack_realloc(Stack* stk) {
+	assert(stk != NULL);
+
+	if (stk->capacity <= stk->size && stk->capacity * 2 <= stk->max_capacity) {
+		Stack_element_t* new_real_data = reallocarray(stk->real_data, stk->capacity * 2 + 2, sizeof(Stack_element_t));
+		if (new_real_data == NULL) {
+			$errno;
+			$err("[stack_realloc] Failed to reallocate stack data. Stack capacity not changed.");
+
+			return -errno;
+		}
+
+		$debug("realloc %zu -> %zu", stk->capacity, stk->capacity * 2);
+
+		stk->real_data = new_real_data;
+		stk->data = new_real_data + 1;
+		stk->capacity *= 2;
+
+		for (size_t i = stk->size; i < stk->capacity; i++) {
+			stack_set_default_value(&stk->data[i]);
+		}
+
+		stack_set_data_right_canary(stk);
+	}
+	
+	return 0;
+}
+
 int stack_push(Stack* stk, Stack_element_t elem) {
 	assert(stk != NULL);
 
@@ -284,7 +313,9 @@ int stack_push(Stack* stk, Stack_element_t elem) {
 		stack_validate(stk);
 	#endif
 
-	// TODO: realloc
+	int err = stack_realloc(stk);
+	if (err) return err;
+	
 	if (stk->capacity < stk->size + 1) {
 		// Overflow
 		$err("[stack_push] No space left on stack %p (size: %zu, capacity: %zu)", stk, stk->size, stk->capacity);
@@ -316,8 +347,6 @@ int stack_pop(Stack* stk, Stack_element_t* elem) {
 
 	return STACK_OK;
 }
-
-#endif
 
 #undef stack_min
 

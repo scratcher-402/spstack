@@ -3,12 +3,7 @@
 #define SPDEBUG_IMPLEMENTATION
 #include "../spdebug2/spdebug.h"
 
-typedef struct {
-	int a;
-	long long b;
-} s;
-
-#define Stack_element_t s
+#define Stack_element_t int
 #define SP_STACK_IMPLEMENTATION
 #define SP_STACK_ALWAYS_VALIDATE
 #include "stack.h"
@@ -21,13 +16,15 @@ int main() {
 	Stack* stk = NULL;
 	int error = 0;
 	
-	error = stack_new(&stk, 10);
-	// FIXME: dont't handle errors with assert
-	assert(!error);
+	error = stack_new(&stk, 6, 30);
+	if (error) {
+		$fatal("Error while creating stack, code %d", error);
+		return error;
+	}
 
 	$info("Pushing elements on a stack");
-	for (int i = 0; i < 10; i++) {
-		s elem = {1, 2};
+	for (int i = 0; i < 20; i++) {
+		int elem = i;
 
 		error = stack_push(stk, elem);
 		assert(!error);
@@ -35,11 +32,11 @@ int main() {
 		$info("Put element %d", elem);
 	}
 
-	print_stack_info(stk);
+	stack_print_info(stk);
 
 	$info("Popping elements from a stack");
 	while (!stack_empty(stk)) {
-		s elem;
+		int elem;
 		error = stack_pop(stk, &elem);
 
 		assert(!error);
