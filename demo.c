@@ -1,7 +1,7 @@
 #include <stdio.h>
 
 #define SPDEBUG_IMPLEMENTATION
-#include "../spdebug2/spdebug.h"
+#include "lib/spdebug2/spdebug.h"
 
 #define Stack_element_t int
 #define SP_STACK_IMPLEMENTATION
