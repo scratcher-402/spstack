@@ -1,7 +1,7 @@
 #ifndef SP_STACK_H
 #define SP_STACK_H
 
-#include "../spdebug2/spdebug.h"
+#include "lib/spdebug2/spdebug.h"
 
 #ifndef Stack_element_t
 	#warning "Stack element type not defined. Please define Stack_element_t"
@@ -337,7 +337,7 @@ int stack_pop(Stack* stk, Stack_element_t* elem) {
 	#endif
 
 	if (stk->size == 0) {
-		$err("[stack_pop] Stack %p is empty (size: %zu, capacity: %zu)");
+		$err("[stack_pop] Stack %p is empty (size: %zu, capacity: %zu)", stk, stk->size, stk->capacity);
 		return STACK_ERR_EMPTY;
 	}
 
