@@ -256,15 +256,13 @@ void stack_free(Stack** stkp) {
 	
 	free(stk->real_data);
 	$errno;
+
+	$debug("[stack_new] Stack at %p freed", stk);
+	stack_free_guard_pop(stk);
 	free(stk);
 	$errno;
 
-	stack_free_guard_pop(stk);
-
 	*stkp = NULL;
-
-	$debug("[stack_new] Stack at %p freed", stk);
-
 	return;
 }
 
