@@ -3,8 +3,14 @@
 
 #include "lib/spdebug2/spdebug.h"
 
+#ifdef EDITOR
+	#define Stack_element_t int
+	#define SP_STACK_IMPLEMENTATION
+	#define SP_STACK_ALWAYS_VALIDATE
+#endif
+
 #ifndef Stack_element_t
-	#warning "Stack element type not defined. Please define Stack_element_t"
+	#error "Stack element type not defined. Please define Stack_element_t"
 	#define Stack_element_t int // to remve warnings in editor
 #endif
 
@@ -28,9 +34,12 @@ static const uint8_t STACK_DATA_RIGHT_CANARY[8] = {0xB0, 0xAE, 0x1B, 0xD0, 0xBA,
 
 #define STACK_SIX_SEVEN 67
 
+// TODO: replace with enum
 #define STACK_OK 0
 #define STACK_ERR_OVERFLOW 1
 #define STACK_ERR_EMPTY 2
+
+typedef void (*StackElementPrinter_t)(size_t index, Stack_element_t* elem);
 
 void stack_free_guard_run();
 
@@ -45,6 +54,10 @@ int stack_empty(Stack* stk);
 int stack_push(Stack* stk, Stack_element_t el);
 
 int stack_pop(Stack* stk, Stack_element_t* el);
+
+int stack_top(Stack* stk, Stack_element_t* el);
+
+void stack_print(Stack* stk, StackElementPrinter_t printer);
 
 void stack_print_info(Stack* stk);
 
@@ -344,6 +357,45 @@ int stack_pop(Stack* stk, Stack_element_t* elem) {
 	stack_set_default_value(&stk->data[stk->size]);
 
 	return STACK_OK;
+}
+
+int stack_top(Stack* stk, Stack_element_t* elem) {
+	assert(stk != NULL);
+	assert(elem != NULL);
+
+	#ifdef SP_STACK_ALWAYS_VALIDATE
+	stack_validate(stk);
+	#endif
+
+	if (stk->size == 0) {
+		$err("[stack_top] Stack %p is empty (size: %zu, capacity: %zu)", stk, stk->size, stk->capacity);
+		return STACK_ERR_EMPTY;
+	}
+
+	memcpy(elem, &stk->data[stk->size], sizeof(Stack_element_t));
+
+	return STACK_OK;
+}
+
+void stack_print(Stack* stk, StackElementPrinter_t printer) {
+	assert(stk != NULL);
+	assert(printer != NULL);
+
+	#ifdef SP_STACK_ALWAYS_VALIDATE
+	stack_validate(stk);
+	#endif
+
+	printf(" --- [Stack at %p, size %zu, capacity %zu] ---\n", stk, stk->size, stk->capacity);
+
+	if (stk->size == 0) {
+		printf("   (stack is empty)\n");
+	} else {
+		for (size_t i = 0; i < stk->size; i++) {
+			printer(i, &stk->data[i]);
+		}
+	}
+
+	printf(" --- [End of stack] ---\n");
 }
 
 #undef stack_min
